@@ -1,0 +1,67 @@
+version: '3.8'
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: inventario_web_dev
+    ports:
+      - "8080:80"
+      - "443:443"
+    volumes:
+      - .:/var/www/html
+      - ./php.ini:/usr/local/etc/php/php.ini
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      - DB_HOST=db
+      - DB_USER=inventario_user
+      - DB_PASS=inventario_password
+      - DB_NAME=inventario
+      - DB_PORT=3306
+      - APP_DEBUG=true
+    networks:
+      - inventario_network
+
+  db:
+    image: mysql:8.0
+    container_name: inventario_db_dev
+    environment:
+      - MYSQL_ROOT_PASSWORD=root
+      - MYSQL_DATABASE=inventario
+      - MYSQL_USER=inventario_user
+      - MYSQL_PASSWORD=inventario_password
+    ports:
+      - "3306:3306"
+    volumes:
+      - db_data_dev:/var/lib/mysql
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - inventario_network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+
+  phpmyadmin:
+    image: phpmyadmin:latest
+    container_name: inventario_phpmyadmin
+    environment:
+      - PMA_HOST=db
+      - PMA_USER=inventario_user
+      - PMA_PASSWORD=inventario_password
+    ports:
+      - "8081:80"
+    depends_on:
+      - db
+    networks:
+      - inventario_network
+
+volumes:
+  db_data_dev:
+
+networks:
+  inventario_network:
+    driver: bridge
